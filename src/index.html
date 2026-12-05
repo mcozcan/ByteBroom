@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ByteBroom</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <header data-tauri-drag-region>
+      <div class="brand" data-tauri-drag-region>
+        <h1 class="rounded" data-tauri-drag-region>ByteBroom</h1>
+        <div class="sub" id="sysline" data-tauri-drag-region></div>
+      </div>
+      <div class="pills">
+        <button class="pill update" id="updatePill" hidden></button>
+        <button class="icon-btn" id="settingsBtn"></button>
+      </div>
+    </header>
+
+    <div class="scroll" id="scroll">
+      <section class="stats" id="stats"></section>
+
+      <div class="tabs-row">
+        <div class="segmented" id="tabs"></div>
+      </div>
+
+      <section class="panel" id="panel-junk"></section>
+      <section class="panel" id="panel-large"></section>
+      <section class="panel" id="panel-dupes"></section>
+      <section class="panel" id="panel-startup"></section>
+
+      <section id="promo"></section>
+    </div>
+
+    <div class="actionbar" id="actionbar">
+      <div class="info" id="actionInfo"></div>
+      <button class="btn ghost" id="actionNone"></button>
+      <button class="btn danger" id="actionGo"></button>
+    </div>
+
+    <footer>
+      <a class="credit" id="credit"></a>
+    </footer>
+  </div>
+
+  <div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
+  <div class="toast" id="toast"></div>
+
+  <script src="i18n.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
