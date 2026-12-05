@@ -20,8 +20,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/mcozcan/ByteBroom/releases"><img src="https://img.shields.io/github/downloads/mcozcan/ByteBroom/total?label=downloads&color=22E3FF" alt="Total downloads"></a>
-  <a href="https://github.com/mcozcan/ByteBroom/releases/latest"><img src="https://img.shields.io/github/downloads/mcozcan/ByteBroom/latest/total?label=latest%20version%20downloads&color=43E97B" alt="Downloads of the latest version"></a>
+  <a href="https://github.com/mcozcan/ByteBroom/releases"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fmcozcan%2Fmcozcan%2Fmain%2Fstats%2Fbytebroom.json&color=22E3FF" alt="Total downloads"></a>
   <a href="https://github.com/mcozcan/ByteBroom/releases/latest"><img src="https://img.shields.io/github/v/release/mcozcan/ByteBroom?label=version&color=4F7BFF" alt="Latest version"></a>
   <a href="https://github.com/mcozcan/ByteBroom/releases/latest"><img src="https://img.shields.io/github/release-date/mcozcan/ByteBroom?label=released&color=B06AFF" alt="Release date"></a>
   <a href="https://github.com/mcozcan/ByteBroom/stargazers"><img src="https://img.shields.io/github/stars/mcozcan/ByteBroom?color=C06BFF" alt="GitHub stars"></a>
