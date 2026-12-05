@@ -82,6 +82,12 @@
 | **Windows** 10 / 11 | [ByteBroom-windows-setup.exe](https://github.com/mcozcan/ByteBroom/releases/latest/download/ByteBroom-windows-setup.exe) | Installs for your user, no admin rights needed |
 | **Linux** (x86-64) | [ByteBroom-linux.AppImage](https://github.com/mcozcan/ByteBroom/releases/latest/download/ByteBroom-linux.AppImage) · [.deb](https://github.com/mcozcan/ByteBroom/releases/latest/download/ByteBroom-linux.deb) | `chmod +x ByteBroom-linux.AppImage` then run it; the `.rpm` is on the [Releases](../../releases) page |
 
+### With Homebrew (macOS)
+
+```sh
+brew install --cask mcozcan/tap/bytebroom
+```
+
 ### First launch on macOS
 
 ByteBroom is not notarized by Apple yet, so the first time macOS says it cannot verify the app. Click **Done**, then open **System Settings → Privacy & Security** and click **Open Anyway** next to ByteBroom. You do this once. Or in Terminal:
