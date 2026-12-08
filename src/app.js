@@ -48,6 +48,9 @@ const PALETTE = {
 };
 
 // ------------------------------------------------------------------ state
+// STORE: the sandboxed Mac App Store build. It only reaches folders the user picks,
+// so junk cleaning, startup items and the updater are left out.
+let STORE = false;
 const saved = JSON.parse(localStorage.getItem("settings") || "{}");
 const S = {
   info: null,
@@ -184,7 +187,7 @@ function renderStats() {
       t("stat.free", fmtBytes(d.free), fmtBytes(d.total)), PALETTE.disk));
   }
   const j = junkTotals();
-  cards.push(statCard("junk", t("stat.junk"), "sparkles", j && used ? Math.max(j.size / used, j.size ? 0.03 : 0) : 0,
+  if (!STORE) cards.push(statCard("junk", t("stat.junk"), "sparkles", j && used ? Math.max(j.size / used, j.size ? 0.03 : 0) : 0,
     j ? fmtBytes(j.size) : "—", j ? t("stat.items", fmtNum(j.count)) : t("stat.notScanned"), PALETTE.mem));
   const L = S.large.result;
   const lsize = L ? L.files.reduce((a, f) => a + f.size, 0) : 0;
@@ -204,7 +207,8 @@ function statCard(goto, label, glyph, value, big, detail, colors) {
 }
 
 function renderTabs() {
-  const tabs = [["junk", "sparkles"], ["large", "file"], ["dupes", "copy"], ["startup", "power"]];
+  const tabs = [["junk", "sparkles"], ["large", "file"], ["dupes", "copy"], ["startup", "power"]]
+    .filter(([id]) => !STORE || id === "large" || id === "dupes");
   $("tabs").innerHTML = tabs.map(([id, ic]) =>
     `<button class="${S.tab === id ? "on" : ""}" data-tab="${id}">${icon(ic)}${esc(t("tab." + id))}</button>`).join("");
   $("tabs").querySelectorAll("button").forEach((b) => (b.onclick = () => setTab(b.dataset.tab)));
@@ -382,6 +386,11 @@ function bindRows(el, sel, redraw) {
 // ------------------------------------------------------------------ large files
 async function scanLarge() {
   const L = S.large;
+  if (!L.root) {
+    const p = await chooseFolder("");
+    if (!p) return;
+    L.root = L.granted = p;
+  }
   const res = await runScan("large", "scan_large", { root: L.root, minSize: L.minSize });
   if (res) {
     L.result = res;
@@ -404,7 +413,7 @@ function largeToolbar() {
   const sizes = [[50e6, "50 MB"], [100e6, "100 MB"], [500e6, "500 MB"], [1e9, "1 GB"]];
   return `<div class="toolbar">
     <span class="field-label">${esc(t("folder"))}</span>
-    <div class="path-chip" id="largeRoot" title="${esc(L.root)}">${icon("folder")}<span class="txt">${esc(tilde(L.root))}</span></div>
+    <div class="path-chip" id="largeRoot" title="${esc(L.root)}">${icon("folder")}<span class="txt">${esc(L.root ? tilde(L.root) : t("choose").replace("…", ""))}</span></div>
     ${diskChips(L.root, "large-disk")}
     <span class="grow"></span>
     <span class="field-label">${esc(t("atLeast"))}</span>
@@ -413,6 +422,7 @@ function largeToolbar() {
   </div>`;
 }
 function diskChips(current, attr) {
+  if (STORE) return "";
   const disks = S.info?.disks || [];
   const home = S.info?.home;
   const choices = [[home, "~"], ...disks.map((d) => [d.mount, d.mount === "/" ? "/" : d.mount.replace(/^\/Volumes\//, "")])];
@@ -421,7 +431,7 @@ function diskChips(current, attr) {
 }
 function bindLargeToolbar() {
   const L = S.large;
-  $("largeRoot").onclick = async () => { const p = await chooseFolder(L.root); if (p) { L.root = p; scanLarge(); } };
+  $("largeRoot").onclick = async () => { const p = await chooseFolder(L.root); if (p) { L.root = L.granted = p; scanLarge(); } };
   document.querySelectorAll("[data-large-disk]").forEach((b) => (b.onclick = () => { L.root = b.dataset.largeDisk; scanLarge(); }));
   $("largeMin").querySelectorAll("button").forEach((b) => (b.onclick = () => { L.minSize = +b.dataset.v; L.result ? scanLarge() : renderLarge(); }));
   $("largeScan").onclick = scanLarge;
@@ -445,7 +455,7 @@ function renderLarge() {
   const R = L.result;
   const maxFolder = R.folders[0]?.size || 1;
   const colors = [PALETTE.cpu, PALETTE.mem, PALETTE.gpu, PALETTE.disk, PALETTE.blue, PALETTE.red];
-  const atRoot = parentOf(L.root) === L.root;
+  const atRoot = parentOf(L.root) === L.root || (STORE && L.root === L.granted);
   const folders = R.folders.map((f, i) => {
     const c = colors[i % colors.length];
     return `<div class="bar-row ${f.is_dir ? "" : "file"}" ${f.is_dir ? `data-drill="${esc(f.path)}"` : ""} title="${esc(f.path)}">
@@ -493,6 +503,11 @@ function renderLarge() {
 // ------------------------------------------------------------------ duplicates
 async function scanDupes() {
   const D = S.dupes;
+  if (!D.root) {
+    const p = await chooseFolder("");
+    if (!p) return;
+    D.root = p;
+  }
   const groups = await runScan("dupes", "scan_duplicates", { root: D.root, minSize: D.minSize });
   if (groups) {
     D.groups = groups;
@@ -511,7 +526,7 @@ function dupesToolbar() {
   const sizes = [[1e5, "100 KB"], [1e6, "1 MB"], [10e6, "10 MB"], [100e6, "100 MB"]];
   return `<div class="toolbar">
     <span class="field-label">${esc(t("folder"))}</span>
-    <div class="path-chip" id="dupRoot" title="${esc(D.root)}">${icon("folder")}<span class="txt">${esc(tilde(D.root))}</span></div>
+    <div class="path-chip" id="dupRoot" title="${esc(D.root)}">${icon("folder")}<span class="txt">${esc(D.root ? tilde(D.root) : t("choose").replace("…", ""))}</span></div>
     ${diskChips(D.root, "dup-disk")}
     <span class="grow"></span>
     <span class="field-label">${esc(t("atLeast"))}</span>
@@ -770,7 +785,7 @@ function bindPromo(root) {
 }
 function renderPromo() {
   const el = $("promo");
-  el.innerHTML = PLATFORM === "macos" ? promoHTML() : "";
+  el.innerHTML = PLATFORM === "macos" && !STORE ? promoHTML() : "";
   bindPromo(el);
 }
 
@@ -802,25 +817,25 @@ function renderSettings() {
       <div class="setting">${icon("trash")}<span class="lbl">${esc(t("useTrash"))}</span><button class="toggle ${st.useTrash ? "on" : ""}" id="tgTrash"></button></div>
       <div class="hint">${esc(t("useTrash.hint"))}</div>
     </div>
-    <div class="card">
+    ${STORE ? "" : `<div class="card">
       <div class="section-title">${esc(t("updates"))}</div>
       <div class="setting">${icon("download")}<span class="lbl">${esc(t("autoUpdate"))}</span><button class="toggle ${st.autoUpdate ? "on" : ""}" id="tgAuto"></button></div>
       <div class="setting">${icon("refresh")}<span class="lbl" id="updStatus" style="color:var(--dim)">${esc(status)}</span>
         <button class="btn" id="checkNow" ${["checking", "downloading"].includes(u.phase) ? "disabled" : ""}>${esc(u.phase === "ready" ? t("restartUpdate") : u.phase === "available" ? t("updateTo", u.version) : t("checkNow"))}</button></div>
-    </div>
-    ${PLATFORM === "macos" ? `<div class="card"><div class="section-title">${esc(t("more", "mcozcan.com"))}</div>${promoHTML(false)}</div>` : ""}
+    </div>`}
+    ${PLATFORM === "macos" && !STORE ? `<div class="card"><div class="section-title">${esc(t("more", "mcozcan.com"))}</div>${promoHTML(false)}</div>` : ""}
     <div class="card">
       <div class="section-title">${esc(t("about"))}</div>
       <div class="setting">${icon("info")}<span class="lbl">ByteBroom · ${esc(t("version", S.info?.version || ""))}</span></div>
-      <div class="setting"><a class="credit" id="ghLink">${icon("code")}<span>${esc(t("source"))}</span>${icon("external")}</a></div>
+      ${STORE ? "" : `<div class="setting"><a class="credit" id="ghLink">${icon("code")}<span>${esc(t("source"))}</span>${icon("external")}</a></div>`}
       <div class="setting"><a class="credit" id="siteLink">${icon("pulse")}<span>${esc(t("madeBy", "mcozcan.com"))}</span>${icon("external")}</a></div>
     </div>
     <div class="modal-foot"><button class="btn primary" id="closeSettings">${esc(t("close"))}</button></div>`);
   $("langSel").onchange = (e) => { st.lang = e.target.value; saveSettings(); LANG = pickLanguage(st.lang); renderAll(); renderSettings(); };
   $("tgTrash").onclick = () => { st.useTrash = !st.useTrash; saveSettings(); renderSettings(); };
-  $("tgAuto").onclick = () => { st.autoUpdate = !st.autoUpdate; saveSettings(); renderSettings(); };
-  $("checkNow").onclick = () => (u.phase === "ready" || u.phase === "available" ? installUpdate() : checkUpdate(true));
-  $("ghLink").onclick = () => T.opener.openUrl("https://github.com/mcozcan/ByteBroom");
+  if (!STORE) $("tgAuto").onclick = () => { st.autoUpdate = !st.autoUpdate; saveSettings(); renderSettings(); };
+  if (!STORE) $("checkNow").onclick = () => (u.phase === "ready" || u.phase === "available" ? installUpdate() : checkUpdate(true));
+  if (!STORE) $("ghLink").onclick = () => T.opener.openUrl("https://github.com/mcozcan/ByteBroom");
   $("siteLink").onclick = () => T.opener.openUrl("https://mcozcan.com");
   $("closeSettings").onclick = closeModal;
   bindPromo($("modal"));
@@ -905,10 +920,19 @@ function renderAll() {
   LANG = pickLanguage(S.settings.lang);
   await refreshInfo();
   document.body.classList.add(PLATFORM === "macos" ? "mac" : PLATFORM);
-  S.large.root = S.info.home;
-  S.dupes.root = S.info.home;
+  STORE = !!S.info.store;
+  if (STORE) {
+    // Access to a folder lasts only for this run, so nothing is preselected.
+    document.body.classList.add("store");
+    if (S.tab !== "large" && S.tab !== "dupes") S.tab = "large";
+  } else {
+    S.large.root = S.info.home;
+    S.dupes.root = S.info.home;
+  }
   renderAll();
   if (S.tab === "startup") loadStartup();
-  setTimeout(() => checkUpdate(false), 4000);
-  setInterval(() => checkUpdate(false), 6 * 3600 * 1000);
+  if (!STORE) {
+    setTimeout(() => checkUpdate(false), 4000);
+    setInterval(() => checkUpdate(false), 6 * 3600 * 1000);
+  }
 })();

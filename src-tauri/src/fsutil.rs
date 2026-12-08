@@ -162,7 +162,14 @@ pub fn path_size(path: &Path, cancel: &AtomicBool) -> u64 {
 }
 
 pub fn home() -> PathBuf {
-    dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"))
+    let dir = dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"));
+    // Inside the sandbox HOME is the app's container; paths are shown and protected
+    // relative to the user's real home folder.
+    #[cfg(feature = "appstore")]
+    if let Some((real, _)) = dir.to_string_lossy().split_once("/Library/Containers/") {
+        return PathBuf::from(real);
+    }
+    dir
 }
 
 /// The path with the home folder written as "~".

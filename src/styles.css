@@ -79,6 +79,7 @@ header { display: flex; align-items: center; justify-content: space-between; pad
 
 /* stat row */
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 18px; }
+body.store .stats { grid-template-columns: repeat(3, 1fr); }
 .stat { display: flex; align-items: center; gap: 16px; padding: 18px; cursor: default; }
 .stat.clickable { cursor: pointer; transition: border-color .15s; }
 .stat.clickable:hover { border-color: rgba(255,255,255,0.16); }

@@ -2,6 +2,8 @@
 mod dupes;
 mod fsutil;
 mod junk;
+// The sandbox blocks launchctl and System Events: the App Store build has no startup items.
+#[cfg_attr(feature = "appstore", path = "startup_store.rs")]
 mod startup;
 
 use fsutil::{display_path, disk_size, home, is_protected, modified_secs, Progress, Walker};
@@ -107,6 +109,7 @@ struct SystemInfo {
     home: String,
     version: String,
     disks: Vec<DiskInfo>,
+    store: bool,
 }
 
 #[tauri::command]
@@ -157,6 +160,7 @@ fn system_info(app: AppHandle) -> SystemInfo {
         home: home().to_string_lossy().into_owned(),
         version: app.package_info().version.to_string(),
         disks,
+        store: cfg!(feature = "appstore"),
     }
 }
 
@@ -245,7 +249,7 @@ async fn scan_large(app: AppHandle, state: State<'_, ScanState>, root: String, m
 
 #[tauri::command]
 async fn scan_junk(app: AppHandle, state: State<'_, ScanState>) -> Result<Vec<junk::JunkCategory>, String> {
-    run_scan(app, &state, "junk", false, |cancel, _, _| junk::scan(cancel)).await
+    run_scan(app, &state, "junk", false, |cancel, _, _| if cfg!(feature = "appstore") { Vec::new() } else { junk::scan(cancel) }).await
 }
 
 #[tauri::command]
@@ -364,9 +368,12 @@ async fn startup_set(id: String, on: bool) -> Result<(), String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(feature = "updater")]
+    let builder = builder
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_process::init());
+    builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(ScanState::default())
@@ -464,7 +471,7 @@ mod tests {
 }
 
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "appstore")))]
 mod startup_tests {
     /// Lists this Mac's startup items (read-only): `cargo test startup_lists -- --ignored --nocapture`
     #[test]
