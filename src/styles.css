@@ -217,6 +217,10 @@ body.store .stats { grid-template-columns: repeat(3, 1fr); }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .card-head .right { color: var(--dim); font-size: 12px; }
 .files-list { margin-top: 12px; max-height: calc(100vh - 380px); min-height: 220px; overflow-y: auto; padding-right: 4px; }
+.select-all { background: none; border-color: transparent; cursor: pointer; }
+.select-all .name { font-weight: 600; }
+.select-all-card { padding: 4px 6px; margin-bottom: 12px; }
+.chips + .select-all { margin: 10px 0 -6px; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
 .chip {
   height: 26px; padding: 0 11px; border-radius: 13px; border: 1px solid var(--line); background: rgba(255,255,255,0.04);

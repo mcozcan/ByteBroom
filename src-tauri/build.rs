@@ -1,7 +1,9 @@
 fn main() {
-    // The App Store build has no updater, so it uses permissions without it.
+    // The store builds have no updater, so they use permissions without it.
     let capabilities = if std::env::var_os("CARGO_FEATURE_APPSTORE").is_some() {
         "./capabilities-appstore/*.json"
+    } else if std::env::var_os("CARGO_FEATURE_MSSTORE").is_some() {
+        "./capabilities-msstore/*.json"
     } else {
         "./capabilities/*.json"
     };

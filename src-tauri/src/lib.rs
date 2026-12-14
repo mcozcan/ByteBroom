@@ -109,7 +109,10 @@ struct SystemInfo {
     home: String,
     version: String,
     disks: Vec<DiskInfo>,
+    /// Sandboxed Mac App Store build.
     store: bool,
+    /// Microsoft Store (MSIX) build.
+    ms_store: bool,
 }
 
 #[tauri::command]
@@ -161,6 +164,7 @@ fn system_info(app: AppHandle) -> SystemInfo {
         version: app.package_info().version.to_string(),
         disks,
         store: cfg!(feature = "appstore"),
+        ms_store: cfg!(feature = "msstore"),
     }
 }
 
@@ -361,6 +365,11 @@ async fn startup_list() -> Result<Vec<startup::StartupItem>, String> {
 
 #[tauri::command]
 async fn startup_set(id: String, on: bool) -> Result<(), String> {
+    // An MSIX package's registry writes stay private to it, so the switch would do
+    // nothing: the page opens Windows' own Startup settings instead.
+    if cfg!(feature = "msstore") {
+        return Err("unavailable".into());
+    }
     tauri::async_runtime::spawn_blocking(move || startup::set(&id, on)).await.map_err(|e| e.to_string())?
 }
 

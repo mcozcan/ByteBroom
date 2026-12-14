@@ -51,6 +51,9 @@ const PALETTE = {
 // STORE: the sandboxed Mac App Store build. It only reaches folders the user picks,
 // so junk cleaning, startup items and the updater are left out.
 let STORE = false;
+// MS_STORE: the Microsoft Store (MSIX) build. Windows updates it, and startup items are
+// switched in Windows Settings, because a package cannot change them for other apps.
+let MS_STORE = false;
 const saved = JSON.parse(localStorage.getItem("settings") || "{}");
 const S = {
   info: null,
@@ -325,7 +328,8 @@ function renderJunk() {
     $("junkScan").onclick = scanJunk;
     return;
   }
-  el.innerHTML = head + J.cats.map((c) => {
+  const allKeys = J.cats.flatMap((c) => c.items.map(itemKey));
+  el.innerHTML = head + `<div class="card select-all-card">${selectAllRow("junkAll", allKeys, J.sel, total.size)}</div>` + J.cats.map((c) => {
     const look = CAT_LOOK[c.id] || CAT_LOOK.caches;
     const keys = c.items.map(itemKey);
     const n = keys.filter((k) => J.sel.has(k)).length;
@@ -354,6 +358,7 @@ function renderJunk() {
   }).join("");
 
   $("junkScan").onclick = scanJunk;
+  $("junkAll").onclick = () => { toggleAll(allKeys, J.sel); renderJunk(); renderActionBar(); };
   el.querySelectorAll(".cat-head").forEach((h) => (h.onclick = (e) => {
     const id = h.parentElement.dataset.cat;
     if (e.target.closest("[data-catcheck]")) {
@@ -368,6 +373,19 @@ function renderJunk() {
     renderActionBar();
   }));
   bindRows(el, J.sel, () => { renderJunk(); renderActionBar(); });
+}
+
+/** The "Select all" row above a list: ticks every key, or clears them when all are ticked. */
+function selectAllRow(id, keys, sel, size) {
+  const n = keys.filter((k) => sel.has(k)).length;
+  const state = n === 0 ? false : n === keys.length ? true : "mixed";
+  return `<div class="row select-all" id="${id}">${checkbox(state)}
+    <div class="text"><div class="name">${esc(t("selectAll"))}</div></div>
+    <div class="size num">${esc(fmtBytes(size))}</div></div>`;
+}
+function toggleAll(keys, sel) {
+  const all = keys.every((k) => sel.has(k));
+  keys.forEach((k) => (all ? sel.delete(k) : sel.add(k)));
 }
 
 /** Row click toggles its checkbox; the reveal button opens the file manager. */
@@ -468,8 +486,10 @@ function renderLarge() {
   for (const f of R.files) { const k = kindOf(f.name); counts[k] = (counts[k] || 0) + 1; }
   const chips = ["all", ...Object.keys(KINDS).filter((k) => counts[k])].map((k) =>
     `<button class="chip ${L.kind === k ? "on" : ""}" data-kind="${k}">${esc(t("kind." + k))}<span class="c">${fmtNum(k === "all" ? R.files.length : counts[k])}</span></button>`).join("");
-  const shown = R.files.filter((f) => L.kind === "all" || kindOf(f.name) === L.kind);
-  const rows = shown.slice(0, 500).map((f) => {
+  // "Select all" covers only the rows on screen: the chosen kind, at most 500.
+  const shown = R.files.filter((f) => L.kind === "all" || kindOf(f.name) === L.kind).slice(0, 500);
+  const shownKeys = shown.map((f) => f.path);
+  const rows = shown.map((f) => {
     const on = L.sel.has(f.path);
     return `<div class="row ${on ? "checked" : ""}" data-key="${esc(f.path)}">
       ${checkbox(on)}${fileIcon(kindOf(f.name))}
@@ -489,7 +509,7 @@ function renderLarge() {
       </div>
       <div class="card">
         ${sectionTitle("file", t("files"), "grad-cpu", `<span class="right">${esc(t("large.total", fmtBytes(R.total), fmtNum(R.count)))}</span>`)}
-        ${R.files.length ? `<div class="chips">${chips}</div><div class="list files-list">${rows}</div>`
+        ${R.files.length ? `<div class="chips">${chips}</div>${shown.length ? selectAllRow("largeAll", shownKeys, L.sel, shown.reduce((a, f) => a + f.size, 0)) : ""}<div class="list files-list">${rows}</div>`
           : `<div class="hero"><p>${esc(t("large.none", fmtBytes(L.minSize)))}</p></div>`}
       </div>
     </div>`;
@@ -497,6 +517,7 @@ function renderLarge() {
   el.querySelectorAll("[data-drill]").forEach((b) => (b.onclick = () => { L.root = b.dataset.drill; scanLarge(); }));
   if ($("largeUp")) $("largeUp").onclick = () => { L.root = parentOf(L.root); scanLarge(); };
   el.querySelectorAll("[data-kind]").forEach((b) => (b.onclick = () => { L.kind = b.dataset.kind; renderLarge(); }));
+  if ($("largeAll")) $("largeAll").onclick = () => { toggleAll(shownKeys, L.sel); renderLarge(); renderActionBar(); };
   bindRows(el, L.sel, () => { renderLarge(); renderActionBar(); });
 }
 
@@ -618,13 +639,16 @@ async function toggleStartup(id, on) {
   renderStartup();
 }
 
+// Back from Windows Settings: show the new state.
+window.addEventListener("focus", () => { if (MS_STORE && S.tab === "startup" && S.startup.items && !S.startup.loading) loadStartup(); });
+
 function renderStartup() {
   const el = $("panel-startup");
   const st = S.startup;
   if (!st.items) {
     el.innerHTML = `<div class="card"><div class="hero">
       <div class="badge grad-gpu"><span class="spin">${icon("refresh")}</span></div>
-      <h2>${esc(t("st.title"))}</h2><p>${esc(t("st.intro"))}</p></div></div>`;
+      <h2>${esc(t("st.title"))}</h2><p>${esc(t(MS_STORE ? "st.intro.msstore" : "st.intro"))}</p></div></div>`;
     return;
   }
   const on = st.items.filter((i) => i.enabled).length;
@@ -638,7 +662,9 @@ function renderStartup() {
         <div class="text"><div class="name" style="opacity:${i.enabled ? 1 : 0.55}">${esc(i.name)}${i.running ? ` <span class="tag" style="margin-left:6px">${esc(t("running"))}</span>` : ""}</div>
           <div class="sub" title="${esc(i.command)}">${esc(i.command)}</div></div>
         ${i.reveal ? `<button class="mini-btn act" data-reveal="${esc(i.reveal)}" title="${esc(t("reveal"))}">${icon("reveal")}</button>` : ""}
-        ${i.can_change
+        ${MS_STORE
+          ? `<span class="hint" style="margin:0;flex:none">${esc(t(i.enabled ? "st.on" : "st.off"))}</span>`
+          : i.can_change
           ? `<button class="toggle ${i.enabled ? "on" : ""}" data-st="${esc(i.id)}" ${st.busy.has(i.id) ? "disabled" : ""}></button>`
           : `<span class="mini-btn" title="${esc(t("needsAdmin"))}" style="cursor:default;opacity:.6">${icon("lock")}</span>`}
       </div>`).join("");
@@ -650,9 +676,11 @@ function renderStartup() {
   }).join("");
   el.innerHTML = `<div class="card-head">
       <div class="section-title"><span class="grad-gpu">${icon("power")}</span>${esc(t("st.count", fmtNum(on), fmtNum(st.items.length)))}</div>
-      <button class="btn" id="stRefresh">${icon("refresh")}${esc(t("refresh"))}</button></div>
-    <div class="hint" style="margin-top:6px">${esc(t("st.intro"))}</div>${body}`;
+      <div style="display:flex;gap:8px">${MS_STORE ? `<button class="btn primary" id="stSettings">${icon("external")}${esc(t("st.openSettings"))}</button>` : ""}
+        <button class="btn" id="stRefresh">${icon("refresh")}${esc(t("refresh"))}</button></div></div>
+    <div class="hint" style="margin-top:6px">${esc(t(MS_STORE ? "st.intro.msstore" : "st.intro"))}</div>${body}`;
   $("stRefresh").onclick = loadStartup;
+  if (MS_STORE) $("stSettings").onclick = () => T.opener.openUrl("ms-settings:startupapps").catch(() => toast(t("st.failed")));
   el.querySelectorAll("[data-st]").forEach((b) => (b.onclick = () => {
     const it = st.items.find((x) => x.id === b.dataset.st);
     if (it) toggleStartup(it.id, !it.enabled);
@@ -817,7 +845,7 @@ function renderSettings() {
       <div class="setting">${icon("trash")}<span class="lbl">${esc(t("useTrash"))}</span><button class="toggle ${st.useTrash ? "on" : ""}" id="tgTrash"></button></div>
       <div class="hint">${esc(t("useTrash.hint"))}</div>
     </div>
-    ${STORE ? "" : `<div class="card">
+    ${STORE || MS_STORE ? "" : `<div class="card">
       <div class="section-title">${esc(t("updates"))}</div>
       <div class="setting">${icon("download")}<span class="lbl">${esc(t("autoUpdate"))}</span><button class="toggle ${st.autoUpdate ? "on" : ""}" id="tgAuto"></button></div>
       <div class="setting">${icon("refresh")}<span class="lbl" id="updStatus" style="color:var(--dim)">${esc(status)}</span>
@@ -833,8 +861,8 @@ function renderSettings() {
     <div class="modal-foot"><button class="btn primary" id="closeSettings">${esc(t("close"))}</button></div>`);
   $("langSel").onchange = (e) => { st.lang = e.target.value; saveSettings(); LANG = pickLanguage(st.lang); renderAll(); renderSettings(); };
   $("tgTrash").onclick = () => { st.useTrash = !st.useTrash; saveSettings(); renderSettings(); };
-  if (!STORE) $("tgAuto").onclick = () => { st.autoUpdate = !st.autoUpdate; saveSettings(); renderSettings(); };
-  if (!STORE) $("checkNow").onclick = () => (u.phase === "ready" || u.phase === "available" ? installUpdate() : checkUpdate(true));
+  if (!STORE && !MS_STORE) $("tgAuto").onclick = () => { st.autoUpdate = !st.autoUpdate; saveSettings(); renderSettings(); };
+  if (!STORE && !MS_STORE) $("checkNow").onclick = () => (u.phase === "ready" || u.phase === "available" ? installUpdate() : checkUpdate(true));
   if (!STORE) $("ghLink").onclick = () => T.opener.openUrl("https://github.com/mcozcan/ByteBroom");
   $("siteLink").onclick = () => T.opener.openUrl("https://mcozcan.com");
   $("closeSettings").onclick = closeModal;
@@ -921,6 +949,7 @@ function renderAll() {
   await refreshInfo();
   document.body.classList.add(PLATFORM === "macos" ? "mac" : PLATFORM);
   STORE = !!S.info.store;
+  MS_STORE = !!S.info.ms_store;
   if (STORE) {
     // Access to a folder lasts only for this run, so nothing is preselected.
     document.body.classList.add("store");
@@ -931,7 +960,7 @@ function renderAll() {
   }
   renderAll();
   if (S.tab === "startup") loadStartup();
-  if (!STORE) {
+  if (!STORE && !MS_STORE) {
     setTimeout(() => checkUpdate(false), 4000);
     setInterval(() => checkUpdate(false), 6 * 3600 * 1000);
   }
